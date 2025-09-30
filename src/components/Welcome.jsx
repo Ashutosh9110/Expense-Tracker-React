@@ -1,13 +1,16 @@
 import { useState, useEffect } from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase/config';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import ProfileCompletion from './ProfileCompletion';
 
 const Welcome = ({ onLogout }) => {
   const [userInfo, setUserInfo] = useState({
     email: '',
     displayName: ''
   });
+  const [showProfileCompletion, setShowProfileCompletion] = useState(false);
+  const [isProfileComplete, setIsProfileComplete] = useState(false);
 
   useEffect(() => {
     // Get user info from localStorage
@@ -18,6 +21,11 @@ const Welcome = ({ onLogout }) => {
       email: email || 'User',
       displayName: displayName || email?.split('@')[0] || 'User'
     });
+
+    // Check if profile is complete
+    // Profile is considered incomplete if displayName is just the email prefix
+    const isComplete = displayName && displayName !== email?.split('@')[0];
+    setIsProfileComplete(isComplete);
   }, []);
 
   const handleLogout = async () => {
@@ -27,11 +35,39 @@ const Welcome = ({ onLogout }) => {
       localStorage.removeItem('expenseTrackerToken');
       localStorage.removeItem('userEmail');
       localStorage.removeItem('userDisplayName');
+      localStorage.removeItem('userPhotoURL');
       onLogout();
     } catch (error) {
       console.error('Logout error:', error);
     }
   };
+
+  const handleCompleteProfile = () => {
+    setShowProfileCompletion(true);
+  };
+
+  const handleProfileComplete = (profileData) => {
+    setUserInfo(prev => ({
+      ...prev,
+      displayName: profileData.displayName
+    }));
+    setIsProfileComplete(true);
+    setShowProfileCompletion(false);
+  };
+
+  const handleCancelProfile = () => {
+    setShowProfileCompletion(false);
+  };
+
+  // Show profile completion form if user clicked to complete profile
+  if (showProfileCompletion) {
+    return (
+      <ProfileCompletion 
+        onProfileComplete={handleProfileComplete}
+        onCancel={handleCancelProfile}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-400 via-blue-500 to-purple-600 flex items-center justify-center p-4 relative overflow-hidden">
@@ -76,6 +112,33 @@ const Welcome = ({ onLogout }) => {
           }}
         />
       </div>
+
+      {/* Incomplete Profile Notification */}
+      <AnimatePresence>
+        {!isProfileComplete && (
+          <motion.div 
+            className="absolute top-4 right-4 z-20"
+            initial={{ opacity: 0, x: 100, scale: 0.8 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 100, scale: 0.8 }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+          >
+            <div className="bg-gradient-to-r from-pink-100 to-red-100 border border-pink-200 rounded-xl p-4 shadow-lg max-w-sm">
+              <p className="text-purple-800 text-sm font-medium">
+                Your profile is incomplete.{' '}
+                <motion.button
+                  onClick={handleCompleteProfile}
+                  className="text-purple-900 font-bold underline hover:text-purple-700 transition-colors duration-200"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Complete now
+                </motion.button>
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <motion.div 
         className="max-w-2xl w-full bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-12 relative z-10 text-center"
