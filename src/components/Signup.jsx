@@ -3,7 +3,7 @@ import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const Signup = () => {
+const Signup = ({ switchToLogin }) => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -414,15 +414,52 @@ const Signup = () => {
           </motion.button>
         </motion.form>
 
-        <div className="mt-6 text-center">
-          <p className="text-sm text-gray-600">
+        <motion.div 
+          className="mt-8 text-center"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 1.0, duration: 0.5 }}
+        >
+          <p className="text-sm text-gray-600 mb-4">
             Already have an account?{' '}
-            <a href="#" className="text-indigo-600 hover:text-indigo-500 font-medium">
+            <motion.button 
+              onClick={switchToLogin}
+              className="text-purple-600 hover:text-pink-600 font-semibold transition-colors duration-300 bg-transparent border-none cursor-pointer"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
               Sign in
-            </a>
+            </motion.button>
           </p>
-        </div>
-      </div>
+          
+          {/* Fun animated elements */}
+          <motion.div 
+            className="flex justify-center space-x-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1.2, duration: 0.5 }}
+          >
+            {['💰', '📊', '🎯', '✨'].map((emoji, index) => (
+              <motion.span
+                key={index}
+                className="text-2xl"
+                animate={{
+                  y: [0, -10, 0],
+                  rotate: [0, 5, -5, 0],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  delay: index * 0.2,
+                  ease: "easeInOut"
+                }}
+              >
+                {emoji}
+              </motion.span>
+            ))}
+          </motion.div>
+        </motion.div>
+      </motion.div>
     </div>
   );
 };
