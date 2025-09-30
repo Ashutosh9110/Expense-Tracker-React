@@ -18,16 +18,14 @@ export const AuthProvider = ({ children }) => {
   const [authState, setAuthState] = useState('signup'); // 'signup', 'login', 'welcome'
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        setCurrentUser(user);
+        await user.reload(); // refresh user data
+
+        setCurrentUser(auth.currentUser);
         // Check if user has a valid token
         const token = localStorage.getItem('expenseTrackerToken');
-        if (token) {
-          setAuthState('welcome');
-        } else {
-          setAuthState('login');
-        }
+        setAuthState(token ? "welcome" : "login");  
       } else {
         setCurrentUser(null);
         setAuthState('signup');

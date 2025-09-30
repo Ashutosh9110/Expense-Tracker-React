@@ -86,7 +86,6 @@ const ProfileCompletion = ({ onProfileComplete, onCancel }) => {
     if (!validateForm()) {
       return;
     }
-
     setLoading(true);
     setErrors({});
     setSuccessMessage('');
