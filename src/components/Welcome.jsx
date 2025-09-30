@@ -3,6 +3,7 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProfileCompletion from './ProfileCompletion';
+import { getCurrentUserData, isProfileComplete, syncUserDataWithLocalStorage } from '../utils/firebaseUtils';
 
 const Welcome = ({ onLogout }) => {
   const [userInfo, setUserInfo] = useState({
@@ -10,22 +11,50 @@ const Welcome = ({ onLogout }) => {
     displayName: ''
   });
   const [showProfileCompletion, setShowProfileCompletion] = useState(false);
-  const [isProfileComplete, setIsProfileComplete] = useState(false);
+  const [isProfileCompleteState, setIsProfileCompleteState] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get user info from localStorage
-    const email = localStorage.getItem('userEmail');
-    const displayName = localStorage.getItem('userDisplayName');
-    
-    setUserInfo({
-      email: email || 'User',
-      displayName: displayName || email?.split('@')[0] || 'User'
-    });
+    const fetchUserData = async () => {
+      try {
+        // Fetch fresh user data from Firebase
+        const userData = await getCurrentUserData();
+        
+        // Update state with Firebase data
+        setUserInfo({
+          email: userData.email || 'User',
+          displayName: userData.displayName || userData.email?.split('@')[0] || 'User'
+        });
 
-    // Check if profile is complete
-    // Profile is considered incomplete if displayName is just the email prefix
-    const isComplete = displayName && displayName !== email?.split('@')[0];
-    setIsProfileComplete(isComplete);
+        // Check if profile is complete using Firebase data
+        const profileComplete = isProfileComplete(userData);
+        setIsProfileCompleteState(profileComplete);
+        
+        // Sync with localStorage for offline access
+        syncUserDataWithLocalStorage(userData);
+        
+        setLoading(false);
+      } catch (error) {
+        console.error('Error fetching user data:', error);
+        
+        // Fallback to localStorage if Firebase fails
+        const email = localStorage.getItem('userEmail');
+        const displayName = localStorage.getItem('userDisplayName');
+        
+        setUserInfo({
+          email: email || 'User',
+          displayName: displayName || email?.split('@')[0] || 'User'
+        });
+        
+        // Check profile completion based on localStorage
+        const isComplete = displayName && displayName !== email?.split('@')[0];
+        setIsProfileCompleteState(isComplete);
+        
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
   }, []);
 
   const handleLogout = async () => {
@@ -51,7 +80,7 @@ const Welcome = ({ onLogout }) => {
       ...prev,
       displayName: profileData.displayName
     }));
-    setIsProfileComplete(true);
+    setIsProfileCompleteState(true);
     setShowProfileCompletion(false);
   };
 
@@ -113,9 +142,32 @@ const Welcome = ({ onLogout }) => {
         />
       </div>
 
+      {/* Loading State */}
+      {loading && (
+        <motion.div 
+          className="absolute inset-0 bg-white/50 backdrop-blur-sm flex items-center justify-center z-30"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div 
+            className="bg-white rounded-2xl p-8 shadow-xl text-center"
+            initial={{ scale: 0.8 }}
+            animate={{ scale: 1 }}
+          >
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full mx-auto mb-4"
+            />
+            <p className="text-gray-600 text-lg">Loading your profile...</p>
+          </motion.div>
+        </motion.div>
+      )}
+
       {/* Incomplete Profile Notification */}
       <AnimatePresence>
-        {!isProfileComplete && (
+        {!loading && !isProfileCompleteState && (
           <motion.div 
             className="absolute top-4 right-4 z-20"
             initial={{ opacity: 0, x: 100, scale: 0.8 }}
@@ -140,12 +192,13 @@ const Welcome = ({ onLogout }) => {
         )}
       </AnimatePresence>
 
-      <motion.div 
-        className="max-w-2xl w-full bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-12 relative z-10 text-center"
-        initial={{ opacity: 0, y: 50, scale: 0.9 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-      >
+      {!loading && (
+        <motion.div 
+          className="max-w-2xl w-full bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-12 relative z-10 text-center"
+          initial={{ opacity: 0, y: 50, scale: 0.9 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+        >
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -283,7 +336,8 @@ const Welcome = ({ onLogout }) => {
             </motion.span>
           ))}
         </motion.div>
-      </motion.div>
+        </motion.div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { updateProfile } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getCurrentUserData } from '../utils/firebaseUtils';
 
 const ProfileCompletion = ({ onProfileComplete, onCancel }) => {
   const [formData, setFormData] = useState({
@@ -11,6 +12,29 @@ const ProfileCompletion = ({ onProfileComplete, onCancel }) => {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
+
+  // Fetch existing user data on component mount
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const userData = await getCurrentUserData();
+        
+        // Pre-fill form with existing user data
+        setFormData({
+          fullName: userData.displayName || '',
+          profilePhotoUrl: userData.photoURL || ''
+        });
+        
+        setInitialLoading(false);
+      } catch (error) {
+        console.error('Error fetching user data:', error);
+        setInitialLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
 
   const validateForm = () => {
     const newErrors = {};
@@ -123,6 +147,34 @@ const ProfileCompletion = ({ onProfileComplete, onCancel }) => {
   };
 
   const isFormValid = formData.fullName.trim() && Object.values(errors).every(error => !error);
+
+  // Show loading state while fetching user data
+  if (initialLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-indigo-400 via-purple-500 to-pink-500 flex items-center justify-center p-4 relative overflow-hidden">
+        <motion.div 
+          className="max-w-lg w-full bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8 relative z-10 text-center"
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+        >
+          <motion.div 
+            className="flex flex-col items-center justify-center py-12"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3 }}
+          >
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full mb-4"
+            />
+            <p className="text-gray-600 text-lg">Loading your profile data...</p>
+          </motion.div>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-400 via-purple-500 to-pink-500 flex items-center justify-center p-4 relative overflow-hidden">
